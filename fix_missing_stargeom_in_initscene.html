@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Field of Lilies</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #141b38;
+      user-select: none;
+    }
+
+    canvas {
+      display: block;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: default;
+      filter: blur(0.65px) saturate(1.06);
+      transform: scale(1.01);
+      transform-origin: center center;
+    }
+
+    /* Soft atmospheric veil to gently diffuse sharp edges */
+    #soft-haze-veil {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(
+        circle at 50% 35%,
+        rgba(126, 148, 224, 0.05) 0%,
+        rgba(38, 52, 108, 0.14) 72%,
+        rgba(16, 23, 52, 0.28) 100%
+      );
+      backdrop-filter: blur(0.45px);
+      -webkit-backdrop-filter: blur(0.45px);
+    }
+
+    /* Frosted glass confession overlay (hidden until the secret heart is found) */
+    #secret-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 1.5rem;
+      padding-bottom: max(1.75rem, env(safe-area-inset-bottom));
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #secret-overlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .glass-card {
+      position: relative;
+      width: 100%;
+      max-width: 24rem;
+      padding: 1.65rem 1.5rem 1.5rem;
+      border-radius: 1.5rem;
+      background: rgba(244, 246, 255, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.75);
+      box-shadow:
+        0 20px 50px rgba(45, 52, 118, 0.28),
+        0 0 32px rgba(255, 130, 175, 0.25);
+      text-align: center;
+      color: #262952;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      transform: translateY(22px) scale(0.96);
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #secret-overlay.visible .glass-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .close-btn {
+      position: absolute;
+      top: 0.75rem;
+      right: 0.85rem;
+      width: 2rem;
+      height: 2rem;
+      border: none;
+      border-radius: 9999px;
+      background: rgba(114, 122, 196, 0.14);
+      color: #464c85;
+      font-size: 1.15rem;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .close-btn:hover {
+      background: rgba(114, 122, 196, 0.25);
+      transform: scale(1.06);
+    }
+
+    .badge-tag {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      margin-bottom: 0.6rem;
+      border-radius: 9999px;
+      background: rgba(255, 118, 168, 0.16);
+      color: #c93b76;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .card-title {
+      margin: 0 0 0.45rem;
+      font-size: 1.32rem;
+      font-weight: 700;
+      line-height: 1.3;
+      color: #21244d;
+    }
+
+    .neon-heart-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 0.45rem;
+    }
+
+    .neon-heart {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      color: #e61c3d;
+      filter:
+        drop-shadow(0 0 3px rgba(230, 28, 61, 0.55))
+        drop-shadow(0 0 8px rgba(220, 20, 52, 0.35));
+      animation: neonPulse 1.75s ease-in-out infinite;
+    }
+
+    .neon-heart svg {
+      width: 100%;
+      height: 100%;
+      fill: currentColor;
+    }
+
+    @keyframes neonPulse {
+      0%, 100% {
+        transform: scale(1);
+        filter:
+          drop-shadow(0 0 3px rgba(230, 28, 61, 0.52))
+          drop-shadow(0 0 8px rgba(220, 20, 52, 0.32));
+      }
+      50% {
+        transform: scale(1.1);
+        filter:
+          drop-shadow(0 0 5px rgba(235, 32, 66, 0.7))
+          drop-shadow(0 0 12px rgba(220, 20, 52, 0.45));
+      }
+    }
+
+    /* Gentle subtle hint pill in the corner */
+    #subtle-hint {
+      position: fixed;
+      bottom: max(1.1rem, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      padding: 0.42rem 0.95rem;
+      border-radius: 9999px;
+      background: rgba(244, 246, 255, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.52);
+      color: #222652;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 0.78rem;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.8s ease;
+    }
+
+    #subtle-hint.show {
+      opacity: 1;
+    }
+
+    #subtle-hint.hidden-hint {
+      opacity: 0 !important;
+    }
+  </style>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+  <!-- Subtle atmospheric haze layer to soften edges -->
+  <div id="soft-haze-veil" aria-hidden="true"></div>
+
+  <!-- Gentle floating hint after a moment -->
+  <div id="subtle-hint" aria-hidden="true">Look closely inside the lilies... a little heart is hiding &#129655;</div>
+
+  <!-- Hidden confession card revealed only when she finds and taps the secret 3D heart -->
+  <div id="secret-overlay" aria-hidden="true">
+    <div class="glass-card" role="dialog" aria-labelledby="card-heading">
+      <button id="close-card-btn" class="close-btn" type="button" aria-label="Close note">&times;</button>
+      <div class="badge-tag" id="card-badge">You found my heart &#9825;</div>
+      <h2 class="card-title" id="card-heading">I love you so muchh</h2>
+      <div class="neon-heart-wrap" aria-hidden="true">
+        <span class="neon-heart">
+          <svg viewBox="0 0 24 24" role="presentation">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Initialize Three.js scene, camera, renderer, and interactive lily meadow
+    let scene, camera, renderer;
+    let petalInstancedMesh, stamenInstancedMesh, stemLeafInstancedMesh, pollenPoints;
+    let starPoints = null;
+    let bgStarPoints = null;
+    let starBaseSizes = null;
+    let starTwinklePhases = null;
+    let moonGroup = null;
+    let fireflyPoints = null;
+    let fireflyData = [];
+    let lilyData = [];
+    let ripples = [];
+    let burstPetals = [];
+    let burstHearts = [];
+    let floatingPetalsGroup;
+    let secretHeartGroup = null;
+    let secretHeartHitMesh = null;
+    let secretHeartGlowMesh = null;
+    let secretHeartSparkles = null;
+    let secretHeartLilyIndex = -1;
+    let secretHeartFound = false;
+    let hintShown = false;
+    let pageStartTime = performance.now();
+
+    const dummy = new THREE.Object3D();
+    const pointerNDC = new THREE.Vector2(0, 0);
+    const raycaster = new THREE.Raycaster();
+    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const cameraTargetLook = new THREE.Vector3(0, 1.2, -5.5);
+    const cameraBasePos = new THREE.Vector3(0, 13.5, 13.2);
+    let pointerInfluence = new THREE.Vector2(0, 0);
+    let isDragging = false;
+    let lastPointerX = 0;
+    let lastPointerY = 0;
+    let dragYaw = 0;
+    let dragPitch = 0;
+
+    function getTerrainHeight(x, z) {
+      const gentleRoll =
+        Math.sin(x * 0.085 + 0.5) * Math.cos(z * 0.075 - 0.3) * 0.55 +
+        Math.sin(x * 0.19 - z * 0.14) * 0.18;
+      const horizonRise = Math.max(0, -z - 4.0) * 0.042;
+      return gentleRoll + horizonRise;
+    }
+
+    function createPetalGeometry() {
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0);
+      shape.bezierCurveTo(0.32, 0.22, 0.43, 0.74, 0.28, 1.28);
+      shape.quadraticCurveTo(0.13, 1.58, 0, 1.72);
+      shape.quadraticCurveTo(-0.13, 1.58, -0.28, 1.28);
+      shape.bezierCurveTo(-0.43, 0.74, -0.32, 0.22, 0, 0);
+
+      const geom = new THREE.ShapeGeometry(shape, 16);
+      const pos = geom.attributes.position;
+      const colors = new Float32Array(pos.count * 3);
+
+      const throatColor = new THREE.Color(0x525ea8);
+      const midColor = new THREE.Color(0x9fb0e8);
+      const tipColor = new THREE.Color(0xdbe3ff);
+      const tmpColor = new THREE.Color();
+
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const t = Math.min(1, Math.max(0, vy / 1.72));
+        const edgeFactor = Math.min(1, Math.abs(vx) / 0.38);
+        const ruffle = Math.sin(t * Math.PI * 3.0) * edgeFactor * 0.03;
+
+        const cupZ = Math.sin(t * Math.PI) * 0.19 + Math.pow(edgeFactor, 1.35) * 0.09 + ruffle;
+        const curlZ = Math.pow(Math.max(0, (t - 0.54) / 0.46), 1.7) * 0.34;
+        pos.setZ(i, cupZ + curlZ);
+
+        if (t < 0.34) {
+          tmpColor.lerpColors(throatColor, midColor, t / 0.34);
+        } else {
+          tmpColor.lerpColors(midColor, tipColor, (t - 0.34) / 0.66);
+        }
+        tmpColor.lerp(tipColor, edgeFactor * 0.24);
+
+        colors[i * 3] = tmpColor.r;
+        colors[i * 3 + 1] = tmpColor.g;
+        colors[i * 3 + 2] = tmpColor.b;
+      }
+
+      geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geom.computeVertexNormals();
+
+      // Blend normals slightly toward a soft upward/outward dome to reduce harsh shading creases
+      const norm = geom.attributes.normal;
+      for (let i = 0; i < norm.count; i++) {
+        const nx = norm.getX(i) * 0.65;
+        const ny = norm.getY(i) * 0.65 + 0.22;
+        const nz = norm.getZ(i) * 0.65 + 0.35;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        norm.setXYZ(i, nx / len, ny / len, nz / len);
+      }
+      norm.needsUpdate = true;
+      return geom;
+    }
+
+    function createStamenGeometry() {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0.04, 0.32, 0.08),
+        new THREE.Vector3(0.10, 0.64, 0.18),
+        new THREE.Vector3(0.16, 0.88, 0.28)
+      ]);
+      const geom = new THREE.TubeGeometry(curve, 8, 0.016, 5, false);
+      return geom;
+    }
+
+    function createStemLeafGeometry() {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, -1.35, 0),
+        new THREE.Vector3(0.03, -0.65, 0.04),
+        new THREE.Vector3(-0.02, -0.1, -0.02),
+        new THREE.Vector3(0, 0.25, 0)
+      ]);
+      const geom = new THREE.TubeGeometry(curve, 8, 0.035, 6, false);
+      return geom;
+    }
+
+    function createHeartGeometry() {
+      const s = new THREE.Shape();
+      s.moveTo(0, -0.16);
+      s.bezierCurveTo(-0.22, 0.02, -0.26, 0.22, -0.13, 0.29);
+      s.bezierCurveTo(-0.05, 0.33, 0, 0.25, 0, 0.19);
+      s.bezierCurveTo(0, 0.25, 0.05, 0.33, 0.13, 0.29);
+      s.bezierCurveTo(0.26, 0.22, 0.22, 0.02, 0, -0.16);
+
+      const geom = new THREE.ExtrudeGeometry(s, {
+        depth: 0.08,
+        bevelEnabled: true,
+        bevelSegments: 4,
+        steps: 1,
+        bevelSize: 0.025,
+        bevelThickness: 0.025
+      });
+      geom.center();
+      geom.computeVertexNormals();
+      return geom;
+    }
+
+    function initScene() {
+      try {
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x1b254b, 0.02);
+        scene.background = new THREE.Color(0x141b38);
+
+        camera = new THREE.PerspectiveCamera(
+          48,
+          window.innerWidth / window.innerHeight,
+          0.1,
+          140
+        );
+        camera.position.copy(cameraBasePos);
+        camera.lookAt(cameraTargetLook);
+
+        renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          powerPreference: 'high-performance'
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 0.92;
+        document.body.appendChild(renderer.domElement);
+
+        const hemiLight = new THREE.HemisphereLight(0x8fa6eb, 0x182b36, 0.95);
+        scene.add(hemiLight);
+
+        const sunLight = new THREE.DirectionalLight(0xdbe5ff, 0.85);
+        sunLight.position.set(10, 22, 12);
+        scene.add(sunLight);
+
+        // Foreground & mid-sky twinkling stars
+        const starCount = 650;
+        const starPositions = new Float32Array(starCount * 3);
+        const starColors = new Float32Array(starCount * 3);
+        starTwinklePhases = new Float32Array(starCount);
+        const starPalette = [
+          new THREE.Color(0xffffff),
+          new THREE.Color(0xdbe5ff),
+          new THREE.Color(0xfff1c9),
+          new THREE.Color(0xe6d6ff)
+        ];
+
+        for (let i = 0; i < starCount; i++) {
+          const theta = (Math.random() - 0.5) * Math.PI * 1.5;
+          const phi = Math.random() * Math.PI * 0.44 + 0.05;
+          const radius = 58 + Math.random() * 24;
+
+          starPositions[i * 3] = radius * Math.sin(phi) * Math.sin(theta);
+          starPositions[i * 3 + 1] = radius * Math.cos(phi) + 2.0;
+          starPositions[i * 3 + 2] = -radius * Math.sin(phi) * Math.cos(theta) - 10;
+
+          const col = starPalette[i % starPalette.length];
+          starColors[i * 3] = col.r;
+          starColors[i * 3 + 1] = col.g;
+          starColors[i * 3 + 2] = col.b;
+          starTwinklePhases[i] = Math.random() * Math.PI * 2;
+        }
+
+        const starGeom = new THREE.BufferGeometry();
+        starGeom.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        starGeom.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+
+        const starMat = new THREE.PointsMaterial({
+          size: 0.22,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.92,
+          fog: false
+        });
+        starPoints = new THREE.Points(starGeom, starMat);
+        scene.add(starPoints);
+
+        // Extra background starfield for deeper sky sparkle
+        const bgStarCount = 1400;
+        const bgStarPositions = new Float32Array(bgStarCount * 3);
+        const bgStarColors = new Float32Array(bgStarCount * 3);
+        const bgStarPalette = [
+          new THREE.Color(0xeaf0ff),
+          new THREE.Color(0xc8d8ff),
+          new THREE.Color(0xfff2d6),
+          new THREE.Color(0xd7c8ff)
+        ];
+
+        for (let i = 0; i < bgStarCount; i++) {
+          const theta = (Math.random() - 0.5) * Math.PI * 1.65;
+          const phi = Math.random() * Math.PI * 0.48 + 0.04;
+          const radius = 78 + Math.random() * 26;
+
+          bgStarPositions[i * 3] = radius * Math.sin(phi) * Math.sin(theta);
+          bgStarPositions[i * 3 + 1] = radius * Math.cos(phi) + 1.5;
+          bgStarPositions[i * 3 + 2] = -radius * Math.sin(phi) * Math.cos(theta) - 12;
+
+          const col = bgStarPalette[i % bgStarPalette.length];
+          bgStarColors[i * 3] = col.r;
+          bgStarColors[i * 3 + 1] = col.g;
+          bgStarColors[i * 3 + 2] = col.b;
+        }
+
+        const bgStarGeom = new THREE.BufferGeometry();
+        bgStarGeom.setAttribute('position', new THREE.BufferAttribute(bgStarPositions, 3));
+        bgStarGeom.setAttribute('color', new THREE.BufferAttribute(bgStarColors, 3));
+
+        const bgStarMat = new THREE.PointsMaterial({
+          size: 0.16,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.72,
+          fog: false
+        });
+        bgStarPoints = new THREE.Points(bgStarGeom, bgStarMat);
+        scene.add(bgStarPoints);
+
+        // Soft glowing moon in the night sky
+        moonGroup = new THREE.Group();
+        moonGroup.position.set(14, 17, -48);
+
+        const moonGeom = new THREE.SphereGeometry(2.1, 24, 24);
+        const moonMat = new THREE.MeshBasicMaterial({
+          color: 0xfff5dc,
+          fog: false
+        });
+        const moonMesh = new THREE.Mesh(moonGeom, moonMat);
+        moonGroup.add(moonMesh);
+
+        const moonHaloGeom = new THREE.RingGeometry(2.35, 3.6, 32);
+        const moonHaloMat = new THREE.MeshBasicMaterial({
+          color: 0xb9c9ff,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.18,
+          fog: false
+        });
+        const moonHalo = new THREE.Mesh(moonHaloGeom, moonHaloMat);
+        moonGroup.add(moonHalo);
+
+        scene.add(moonGroup);
+
+        // Rolling ground terrain under the lily field
+        const groundGeom = new THREE.PlaneGeometry(90, 95, 64, 64);
+        groundGeom.rotateX(-Math.PI / 2);
+        const gPos = groundGeom.attributes.position;
+        for (let i = 0; i < gPos.count; i++) {
+          const gx = gPos.getX(i);
+          const gz = gPos.getZ(i) - 16;
+          gPos.setZ(i, gz);
+          gPos.setY(i, getTerrainHeight(gx, gz) - 0.35);
+        }
+        groundGeom.computeVertexNormals();
+        const groundMat = new THREE.MeshStandardMaterial({
+          color: 0x2a5661,
+          roughness: 0.92,
+          metalness: 0.02
+        });
+        const groundMesh = new THREE.Mesh(groundGeom, groundMat);
+        scene.add(groundMesh);
+
+        // Populate lily placements across foreground, midground, and misty horizon
+        lilyData = [];
+        const isMobile = window.innerWidth < 768;
+        const totalLilies = isMobile ? 1650 : 2850;
+
+        for (let i = 0; i < totalLilies; i++) {
+          const u = Math.random();
+          const v = Math.random();
+          const z = 7.5 - Math.pow(u, 0.85) * 46;
+          const spreadWidth = 13 + Math.abs(z) * 0.92;
+          const x = (v - 0.5) * 2 * spreadWidth + (Math.random() - 0.5) * 0.8;
+          const y = getTerrainHeight(x, z);
+
+          const depthFactor = Math.min(1, Math.max(0, (7.5 - z) / 53.5));
+          const scale = (0.72 + Math.random() * 0.45) * (1 - depthFactor * 0.22);
+
+          lilyData.push({
+            x,
+            y,
+            z,
+            scale,
+            phase: Math.random() * Math.PI * 2,
+            swaySpeed: 0.9 + Math.random() * 0.7,
+            tiltX: -0.45 + (Math.random() - 0.5) * 0.35,
+            tiltZ: (Math.random() - 0.5) * 0.45,
+            yaw: Math.random() * Math.PI * 2,
+            rippleOffset: new THREE.Vector3(0, 0, 0),
+            rippleGlow: 0
+          });
+        }
+
+        const petalsPerLily = 6;
+        const stamensPerLily = 6;
+        const totalPetals = lilyData.length * petalsPerLily;
+        const totalStamens = lilyData.length * stamensPerLily;
+
+        const petalGeom = createPetalGeometry();
+        const petalMat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          side: THREE.DoubleSide,
+          roughness: 0.78,
+          metalness: 0.01,
+          emissive: new THREE.Color(0x6979c4),
+          emissiveIntensity: 0.16
+        });
+        petalInstancedMesh = new THREE.InstancedMesh(petalGeom, petalMat, totalPetals);
+        petalInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        scene.add(petalInstancedMesh);
+
+        const stamenGeom = createStamenGeometry();
+        const stamenMat = new THREE.MeshStandardMaterial({
+          color: 0xe3c266,
+          emissive: new THREE.Color(0xb58628),
+          emissiveIntensity: 0.18,
+          roughness: 0.55
+        });
+        stamenInstancedMesh = new THREE.InstancedMesh(stamenGeom, stamenMat, totalStamens);
+        stamenInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        scene.add(stamenInstancedMesh);
+
+        const stemGeom = createStemLeafGeometry();
+        const stemMat = new THREE.MeshStandardMaterial({
+          color: 0x3b7a75,
+          roughness: 0.72,
+          metalness: 0.02
+        });
+        stemLeafInstancedMesh = new THREE.InstancedMesh(stemGeom, stemMat, lilyData.length);
+        stemLeafInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        scene.add(stemLeafInstancedMesh);
+
+        // Ambient glowing pollen motes above the lilies
+        const pollenCount = 260;
+        const pollenPositions = new Float32Array(pollenCount * 3);
+        for (let i = 0; i < pollenCount; i++) {
+          pollenPositions[i * 3] = (Math.random() - 0.5) * 34;
+          pollenPositions[i * 3 + 1] = 0.4 + Math.random() * 4.5;
+          pollenPositions[i * 3 + 2] = 6 - Math.random() * 38;
+        }
+        const pollenGeom = new THREE.BufferGeometry();
+        pollenGeom.setAttribute('position', new THREE.BufferAttribute(pollenPositions, 3));
+        const pollenMat = new THREE.PointsMaterial({
+          color: 0xf2e3a7,
+          size: 0.08,
+          transparent: true,
+          opacity: 0.58
+        });
+        pollenPoints = new THREE.Points(pollenGeom, pollenMat);
+        scene.add(pollenPoints);
+
+        // Glowing fireflies drifting above and around the lilies
+        const fireflyCount = 95;
+        fireflyData = [];
+        const fireflyPositions = new Float32Array(fireflyCount * 3);
+        const fireflyColors = new Float32Array(fireflyCount * 3);
+        const fireflyYellow = new THREE.Color(0xffe633);
+        const fireflyWarm = new THREE.Color(0xfff08a);
+        const fireflyLime = new THREE.Color(0xdcff9e);
+
+        for (let i = 0; i < fireflyCount; i++) {
+          const fx = (Math.random() - 0.5) * 32;
+          const fz = 7.0 - Math.random() * 40;
+          const fy = getTerrainHeight(fx, fz) + 0.45 + Math.random() * 2.6;
+
+          fireflyPositions[i * 3] = fx;
+          fireflyPositions[i * 3 + 1] = fy;
+          fireflyPositions[i * 3 + 2] = fz;
+
+          const col =
+            i % 3 === 0 ? fireflyYellow : i % 3 === 1 ? fireflyWarm : fireflyLime;
+          fireflyColors[i * 3] = col.r;
+          fireflyColors[i * 3 + 1] = col.g;
+          fireflyColors[i * 3 + 2] = col.b;
+
+          fireflyData.push({
+            baseX: fx,
+            baseY: fy,
+            baseZ: fz,
+            phase: Math.random() * Math.PI * 2,
+            blinkSpeed: 1.6 + Math.random() * 2.4,
+            driftSpeed: 0.45 + Math.random() * 0.65,
+            wanderRadius: 0.6 + Math.random() * 1.1
+          });
+        }
+
+        const fireflyGeom = new THREE.BufferGeometry();
+        fireflyGeom.setAttribute('position', new THREE.BufferAttribute(fireflyPositions, 3));
+        fireflyGeom.setAttribute('color', new THREE.BufferAttribute(fireflyColors, 3));
+
+        const fireflyMat = new THREE.PointsMaterial({
+          size: 0.2,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.88,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        fireflyPoints = new THREE.Points(fireflyGeom, fireflyMat);
+        scene.add(fireflyPoints);
+
+        floatingPetalsGroup = new THREE.Group();
+        scene.add(floatingPetalsGroup);
+
+        setupHiddenSecretHeart();
+        setupCardEvents();
+        bindInputEvents();
+
+        window.addEventListener('resize', handleResize);
+        requestAnimationFrame(animate);
+      } catch (err) {
+        console.error('Error initializing lily scene:', err);
+      }
+    }
+
+    function setupHiddenSecretHeart() {
+      // Pick a lily in the comfortable observer view so she can discover it
+      const candidates = [];
+      for (let i = 0; i < lilyData.length; i++) {
+        const d = lilyData[i];
+        if (d.z > -14 && d.z < 5.5 && Math.abs(d.x) < 9.5) {
+          candidates.push(i);
+        }
+      }
+      secretHeartLilyIndex =
+        candidates.length > 0
+          ? candidates[Math.floor(Math.random() * candidates.length)]
+          : Math.floor(lilyData.length * 0.25);
+
+      secretHeartGroup = new THREE.Group();
+
+      const heartGeom = createHeartGeometry();
+      const heartMat = new THREE.MeshStandardMaterial({
+        color: 0xff5c93,
+        emissive: new THREE.Color(0xff3b7d),
+        emissiveIntensity: 0.55,
+        roughness: 0.25,
+        metalness: 0.1
+      });
+      const heartMesh = new THREE.Mesh(heartGeom, heartMat);
+      heartMesh.scale.setScalar(1.35);
+      secretHeartGroup.add(heartMesh);
+
+      // Soft pulsing aura ring around the hidden heart
+      const glowGeom = new THREE.RingGeometry(0.26, 0.36, 28);
+      const glowMat = new THREE.MeshBasicMaterial({
+        color: 0xffa6c9,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.45
+      });
+      secretHeartGlowMesh = new THREE.Mesh(glowGeom, glowMat);
+      secretHeartGlowMesh.rotation.x = -Math.PI * 0.35;
+      secretHeartGroup.add(secretHeartGlowMesh);
+
+      // Invisible generous hit sphere for easy clicking/tapping on mobile & desktop
+      const hitGeom = new THREE.SphereGeometry(0.62, 12, 12);
+      const hitMat = new THREE.MeshBasicMaterial({
+        visible: false
+      });
+      secretHeartHitMesh = new THREE.Mesh(hitGeom, hitMat);
+      secretHeartGroup.add(secretHeartHitMesh);
+
+      // Subtle local sparkle motes orbiting near the hidden heart
+      const sparkleCount = 12;
+      const sparklePos = new Float32Array(sparkleCount * 3);
+      for (let i = 0; i < sparkleCount; i++) {
+        const angle = (i / sparkleCount) * Math.PI * 2;
+        sparklePos[i * 3] = Math.cos(angle) * 0.42;
+        sparklePos[i * 3 + 1] = 0.12 + (i % 3) * 0.12;
+        sparklePos[i * 3 + 2] = Math.sin(angle) * 0.42;
+      }
+      const sparkleGeom = new THREE.BufferGeometry();
+      sparkleGeom.setAttribute('position', new THREE.BufferAttribute(sparklePos, 3));
+      const sparkleMat = new THREE.PointsMaterial({
+        color: 0xffd1e3,
+        size: 0.08,
+        transparent: true,
+        opacity: 0.85
+      });
+      secretHeartSparkles = new THREE.Points(sparkleGeom, sparkleMat);
+      secretHeartGroup.add(secretHeartSparkles);
+
+      scene.add(secretHeartGroup);
+    }
+
+    function triggerRippleAt(worldPoint, strength = 1.1) {
+      ripples.push({
+        x: worldPoint.x,
+        z: worldPoint.z,
+        radius: 0.1,
+        maxRadius: 6.5 * strength,
+        strength: strength,
+        age: 0,
+        maxAge: 1.6
+      });
+    }
+
+    function spawnBurst(origin, count = 18, includeHearts = false) {
+      const petalGeom = createPetalGeometry();
+      const petalMat = new THREE.MeshStandardMaterial({
+        color: 0xe6ecff,
+        emissive: new THREE.Color(0x9fb2ff),
+        emissiveIntensity: 0.35,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.95
+      });
+
+      for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(petalGeom, petalMat);
+        mesh.position.copy(origin);
+        mesh.scale.setScalar(0.28 + Math.random() * 0.22);
+        floatingPetalsGroup.add(mesh);
+
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 0.8 + Math.random() * 2.2;
+        burstPetals.push({
+          mesh,
+          vx: Math.cos(angle) * speed,
+          vy: 1.4 + Math.random() * 2.4,
+          vz: Math.sin(angle) * speed,
+          rx: (Math.random() - 0.5) * 5,
+          ry: (Math.random() - 0.5) * 5,
+          rz: (Math.random() - 0.5) * 5,
+          age: 0,
+          maxAge: 1.8 + Math.random() * 0.9
+        });
+      }
+
+      if (includeHearts) {
+        const hGeom = createHeartGeometry();
+        const hMat = new THREE.MeshStandardMaterial({
+          color: 0xff6699,
+          emissive: new THREE.Color(0xff3b7d),
+          emissiveIntensity: 0.5,
+          transparent: true,
+          opacity: 0.96
+        });
+
+        for (let i = 0; i < 12; i++) {
+          const hMesh = new THREE.Mesh(hGeom, hMat);
+          hMesh.position.copy(origin);
+          hMesh.scale.setScalar(0.55 + Math.random() * 0.45);
+          floatingPetalsGroup.add(hMesh);
+
+          const angle = (i / 12) * Math.PI * 2 + Math.random() * 0.3;
+          const speed = 0.7 + Math.random() * 1.6;
+          burstHearts.push({
+            mesh: hMesh,
+            vx: Math.cos(angle) * speed,
+            vy: 1.6 + Math.random() * 2.2,
+            vz: Math.sin(angle) * speed,
+            spin: 1.5 + Math.random() * 2.0,
+            age: 0,
+            maxAge: 2.0 + Math.random() * 0.8
+          });
+        }
+      }
+    }
+
+    function openSecretCard() {
+      secretHeartFound = true;
+      const hintEl = document.getElementById('subtle-hint');
+      if (hintEl) {
+        hintEl.classList.add('hidden-hint');
+      }
+
+      const overlay = document.getElementById('secret-overlay');
+      if (overlay) {
+        overlay.classList.add('visible');
+        overlay.setAttribute('aria-hidden', 'false');
+      }
+
+      if (secretHeartGroup) {
+        spawnBurst(secretHeartGroup.position.clone(), 24, true);
+        triggerRippleAt(secretHeartGroup.position.clone(), 1.5);
+      }
+    }
+
+    function closeSecretCard() {
+      const overlay = document.getElementById('secret-overlay');
+      if (overlay) {
+        overlay.classList.remove('visible');
+        overlay.setAttribute('aria-hidden', 'true');
+      }
+    }
+
+    function setupCardEvents() {
+      const closeBtn = document.getElementById('close-card-btn');
+
+      if (closeBtn) {
+        closeBtn.addEventListener('click', closeSecretCard);
+      }
+    }
+
+    function bindInputEvents() {
+      const domElem = renderer.domElement;
+
+      function updatePointer(clientX, clientY) {
+        pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+        pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+        pointerInfluence.x = pointerNDC.x;
+        pointerInfluence.y = pointerNDC.y;
+
+        if (!secretHeartFound && secretHeartHitMesh) {
+          raycaster.setFromCamera(pointerNDC, camera);
+          const hits = raycaster.intersectObject(secretHeartHitMesh, false);
+          domElem.style.cursor = hits.length > 0 ? 'pointer' : 'default';
+        } else {
+          domElem.style.cursor = 'default';
+        }
+      }
+
+      domElem.addEventListener('pointermove', (e) => {
+        updatePointer(e.clientX, e.clientY);
+
+        if (isDragging) {
+          const dx = e.clientX - lastPointerX;
+          const dy = e.clientY - lastPointerY;
+          dragYaw = Math.max(-0.55, Math.min(0.55, dragYaw - dx * 0.004));
+          dragPitch = Math.max(-0.28, Math.min(0.32, dragPitch + dy * 0.0035));
+          lastPointerX = e.clientX;
+          lastPointerY = e.clientY;
+        }
+      });
+
+      domElem.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+        updatePointer(e.clientX, e.clientY);
+
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        if (!secretHeartFound && secretHeartHitMesh) {
+          const heartHits = raycaster.intersectObject(secretHeartHitMesh, false);
+          if (heartHits.length > 0) {
+            openSecretCard();
+            return;
+          }
+        }
+
+        const hitPoint = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(groundPlane, hitPoint)) {
+          triggerRippleAt(hitPoint, 1.15);
+          spawnBurst(new THREE.Vector3(hitPoint.x, hitPoint.y + 0.5, hitPoint.z), 10, false);
+        }
+      });
+
+      window.addEventListener('pointerup', () => {
+        isDragging = false;
+      });
+    }
+
+    function handleResize() {
+      if (!camera || !renderer) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    }
+
+    function updateField(elapsed, dt) {
+      // Show subtle hint pill after 4.5 seconds if she hasn't found the heart yet
+      if (!hintShown && !secretHeartFound && elapsed - pageStartTime > 4500) {
+        hintShown = true;
+        const hintEl = document.getElementById('subtle-hint');
+        if (hintEl) {
+          hintEl.classList.add('show');
+        }
+      }
+
+      // Advance active wind ripples
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const r = ripples[i];
+        r.age += dt;
+        r.radius = (r.age / r.maxAge) * r.maxRadius;
+        if (r.age >= r.maxAge) {
+          ripples.splice(i, 1);
+        }
+      }
+
+      const tSec = elapsed * 0.001;
+      let petalIdx = 0;
+      let stamenIdx = 0;
+
+      for (let i = 0; i < lilyData.length; i++) {
+        const d = lilyData[i];
+
+        const wave1 = Math.sin(tSec * d.swaySpeed + d.x * 0.35 + d.z * 0.28 + d.phase);
+        const wave2 = Math.cos(tSec * (d.swaySpeed * 0.72) - d.x * 0.22 + d.z * 0.41);
+
+        let ripplePushX = 0;
+        let ripplePushZ = 0;
+        let rippleLift = 0;
+
+        for (let rIdx = 0; rIdx < ripples.length; rIdx++) {
+          const r = ripples[rIdx];
+          const dx = d.x - r.x;
+          const dz = d.z - r.z;
+          const dist = Math.sqrt(dx * dx + dz * dz) + 0.0001;
+          const bandDist = Math.abs(dist - r.radius);
+          if (bandDist < 1.8) {
+            const fade = (1 - r.age / r.maxAge) * (1 - bandDist / 1.8);
+            const push = fade * r.strength * 0.35;
+            ripplePushX += (dx / dist) * push;
+            ripplePushZ += (dz / dist) * push;
+            rippleLift += fade * r.strength * 0.16;
+          }
+        }
+
+        const headX = d.x + wave1 * 0.12 + ripplePushX;
+        const headY = d.y + 0.22 + Math.abs(wave2) * 0.04 + rippleLift;
+        const headZ = d.z + wave2 * 0.11 + ripplePushZ;
+
+        // Stem / foliage transform
+        dummy.position.set(d.x, d.y + 0.1, d.z);
+        dummy.rotation.set(wave2 * 0.08, d.yaw, wave1 * 0.08);
+        dummy.scale.setScalar(d.scale);
+        dummy.updateMatrix();
+        stemLeafInstancedMesh.setMatrixAt(i, dummy.matrix);
+
+        // Position hidden secret heart inside its assigned lily
+        if (i === secretHeartLilyIndex && secretHeartGroup) {
+          const pulse = 1 + Math.sin(tSec * 4.2) * 0.12;
+          secretHeartGroup.position.set(headX, headY + 0.26 * d.scale, headZ);
+          secretHeartGroup.rotation.y = Math.sin(tSec * 1.4) * 0.35 + d.yaw;
+          secretHeartGroup.rotation.z = wave1 * 0.12;
+          secretHeartGroup.scale.setScalar(d.scale * pulse);
+
+          if (secretHeartGlowMesh) {
+            secretHeartGlowMesh.material.opacity = 0.28 + (Math.sin(tSec * 3.5) * 0.5 + 0.5) * 0.35;
+          }
+          if (secretHeartSparkles) {
+            secretHeartSparkles.rotation.y = tSec * 1.1;
+          }
+        }
+
+        // 6 lily petals arranged in 2 staggered whorls
+        for (let p = 0; p < 6; p++) {
+          const whorl = p % 2 === 0 ? 0 : 0.28;
+          const azimuth = (p / 6) * Math.PI * 2 + d.yaw + whorl;
+          const openingTilt = 0.84 + whorl * 0.44 + wave1 * 0.08;
+
+          dummy.position.set(headX, headY, headZ);
+          dummy.rotation.set(0, azimuth, 0);
+          dummy.rotateX(openingTilt + d.tiltX * 0.25);
+          dummy.rotateZ(d.tiltZ * 0.25 + wave2 * 0.06);
+          dummy.scale.setScalar(d.scale * 0.74);
+          dummy.updateMatrix();
+          petalInstancedMesh.setMatrixAt(petalIdx++, dummy.matrix);
+        }
+
+        // 6 stamens radiating from the blossom center
+        for (let s = 0; s < 6; s++) {
+          const sAzimuth = (s / 6) * Math.PI * 2 + d.yaw + 0.52;
+          dummy.position.set(headX, headY + 0.02 * d.scale, headZ);
+          dummy.rotation.set(0, sAzimuth, 0);
+          dummy.rotateX(0.32 + wave1 * 0.05);
+          dummy.scale.setScalar(d.scale * 0.72);
+          dummy.updateMatrix();
+          stamenInstancedMesh.setMatrixAt(stamenIdx++, dummy.matrix);
+        }
+      }
+
+      petalInstancedMesh.instanceMatrix.needsUpdate = true;
+      stamenInstancedMesh.instanceMatrix.needsUpdate = true;
+      stemLeafInstancedMesh.instanceMatrix.needsUpdate = true;
+
+      // Gently twinkle stars in the night sky
+      if (starPoints && starTwinklePhases) {
+        const sAttr = starPoints.geometry.attributes.position;
+        const pulse = 0.84 + Math.sin(tSec * 1.8) * 0.16;
+        starPoints.material.size = 0.22 * pulse;
+        starPoints.rotation.y = Math.sin(tSec * 0.04) * 0.03;
+        sAttr.needsUpdate = true;
+      }
+
+      if (bgStarPoints) {
+        bgStarPoints.rotation.y = Math.cos(tSec * 0.03) * 0.025;
+        bgStarPoints.material.opacity = 0.62 + Math.sin(tSec * 1.25) * 0.12;
+      }
+
+      if (moonGroup) {
+        moonGroup.lookAt(camera.position);
+      }
+
+      // Drift ambient pollen motes
+      if (pollenPoints) {
+        const pAttr = pollenPoints.geometry.attributes.position;
+        for (let i = 0; i < pAttr.count; i++) {
+          let py = pAttr.getY(i) + dt * 0.16;
+          let px = pAttr.getX(i) + Math.sin(tSec + i) * dt * 0.18;
+          if (py > 5.0) {
+            py = 0.35;
+          }
+          pAttr.setXY(i, px, py);
+        }
+        pAttr.needsUpdate = true;
+      }
+
+      // Animate glowing fireflies weaving over the lily meadow
+      if (fireflyPoints && fireflyData.length > 0) {
+        const fAttr = fireflyPoints.geometry.attributes.position;
+        let avgPulse = 0;
+
+        for (let i = 0; i < fireflyData.length; i++) {
+          const fd = fireflyData[i];
+          const tFly = tSec * fd.driftSpeed + fd.phase;
+
+          const fx = fd.baseX + Math.sin(tFly * 1.15) * fd.wanderRadius + Math.cos(tFly * 0.55) * 0.35;
+          const fz = fd.baseZ + Math.cos(tFly * 0.95) * fd.wanderRadius + Math.sin(tFly * 0.45) * 0.35;
+          const groundY = getTerrainHeight(fx, fz);
+          const fy = Math.max(
+            groundY + 0.3,
+            fd.baseY + Math.sin(tFly * 1.7) * 0.42
+          );
+
+          fAttr.setXYZ(i, fx, fy, fz);
+
+          const rawBlink = Math.sin(tSec * fd.blinkSpeed + fd.phase * 1.7);
+          const glow = Math.pow(Math.max(0, rawBlink), 2.2);
+          avgPulse += glow;
+        }
+
+        const normalizedPulse = avgPulse / fireflyData.length;
+        fireflyPoints.material.opacity = 0.25 + normalizedPulse * 1.45;
+        fireflyPoints.material.size = 0.14 + normalizedPulse * 0.18;
+        fAttr.needsUpdate = true;
+      }
+
+      // Update burst petals
+      for (let i = burstPetals.length - 1; i >= 0; i--) {
+        const bp = burstPetals[i];
+        bp.age += dt;
+        if (bp.age >= bp.maxAge) {
+          floatingPetalsGroup.remove(bp.mesh);
+          burstPetals.splice(i, 1);
+          continue;
+        }
+        bp.vy -= 1.8 * dt;
+        bp.mesh.position.x += bp.vx * dt;
+        bp.mesh.position.y += bp.vy * dt;
+        bp.mesh.position.z += bp.vz * dt;
+        bp.mesh.rotation.x += bp.rx * dt;
+        bp.mesh.rotation.y += bp.ry * dt;
+        bp.mesh.rotation.z += bp.rz * dt;
+        const fade = 1 - bp.age / bp.maxAge;
+        bp.mesh.scale.setScalar((0.28 + Math.random() * 0.04) * fade);
+      }
+
+      // Update burst hearts
+      for (let i = burstHearts.length - 1; i >= 0; i--) {
+        const bh = burstHearts[i];
+        bh.age += dt;
+        if (bh.age >= bh.maxAge) {
+          floatingPetalsGroup.remove(bh.mesh);
+          burstHearts.splice(i, 1);
+          continue;
+        }
+        bh.vy -= 1.2 * dt;
+        bh.mesh.position.x += bh.vx * dt;
+        bh.mesh.position.y += bh.vy * dt;
+        bh.mesh.position.z += bh.vz * dt;
+        bh.mesh.rotation.y += bh.spin * dt;
+        const fade = Math.max(0.05, 1 - bh.age / bh.maxAge);
+        bh.mesh.scale.setScalar(0.65 * fade);
+      }
+
+      // Smooth oblique observer camera parallax & drag adjustment
+      const desiredX = cameraBasePos.x + pointerInfluence.x * 1.4 + Math.sin(dragYaw) * 8;
+      const desiredY = cameraBasePos.y + pointerInfluence.y * 0.75 + Math.sin(dragPitch) * 6;
+      const desiredZ = cameraBasePos.z + (Math.cos(dragYaw) - 1) * 8;
+
+      camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 4.5);
+      camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 4.5);
+      camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 4.5);
+      camera.lookAt(cameraTargetLook);
+    }
+
+    let lastTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const current = typeof now === 'number' ? now : performance.now();
+      const dt = Math.min(0.05, Math.max(0.001, (current - lastTime) * 0.001));
+      lastTime = current;
+
+      updateField(current, dt);
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initScene();
+    });
+  </script>
+</body>
+</html>
